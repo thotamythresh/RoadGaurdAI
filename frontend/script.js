@@ -285,7 +285,7 @@
   function getDefaultApiBaseUrl() {
     if (
       (window.location.protocol === "http:" || window.location.protocol === "https:") &&
-      window.location.port === "5000"
+      window.location.port !== "5500"
     ) {
       return window.location.origin;
     }

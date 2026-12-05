@@ -4,7 +4,8 @@ import urllib.request
 import urllib.error
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import pandas as pd
 import joblib
@@ -34,6 +35,17 @@ ALLOWED_FRONTEND_ORIGINS.update(
     for origin in os.getenv("FRONTEND_ORIGINS", "").split(",")
     if origin.strip()
 )
+for public_origin in (
+    os.getenv("RENDER_EXTERNAL_URL", ""),
+    os.getenv("PUBLIC_URL", ""),
+):
+    if public_origin.strip():
+        ALLOWED_FRONTEND_ORIGINS.add(public_origin.strip().rstrip("/"))
+
+railway_public_domain = os.getenv("RAILWAY_PUBLIC_DOMAIN", "").strip().strip("/")
+if railway_public_domain:
+    ALLOWED_FRONTEND_ORIGINS.add(f"https://{railway_public_domain}")
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=sorted(ALLOWED_FRONTEND_ORIGINS),
@@ -61,6 +73,7 @@ async def protect_cookie_mutations(request: Request, call_next):
 # --------------------------------
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+FRONTEND_DIR = os.path.abspath(os.path.join(BASE_DIR, "..", "frontend"))
 ###CSV PATH CHECK
 ACCIDENTS_CSV = os.path.abspath(
     os.path.join(BASE_DIR, "..", "US_Accidents_Last_3_Years.csv")
@@ -85,6 +98,12 @@ with open(METADATA_PATH, "r") as file:
 # --------------------------------
 @lru_cache(maxsize=1)
 def load_hotspot_rows():
+    if not os.path.isfile(ACCIDENTS_CSV):
+        raise HTTPException(
+            status_code=503,
+            detail="Hotspot dataset is not available on this deployment.",
+        )
+
     accidents = pd.read_csv(
         ACCIDENTS_CSV,
         usecols=["Start_Lat", "Start_Lng", "Severity", "State", "Start_Time"]
@@ -195,11 +214,7 @@ class AccidentInput(BaseModel):
 
 @app.get("/")
 def home():
-
-    return {
-        "message": "Welcome to RoadGuardAI",
-        "model_status": "Loaded successfully"
-    }
+    return FileResponse(os.path.join(FRONTEND_DIR, "index.html"))
 
 
 # --------------------------------
@@ -1098,3 +1113,6 @@ def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
 
         if connection and connection.is_connected():
             connection.close()
+
+
+app.mount("/", StaticFiles(directory=FRONTEND_DIR), name="frontend")
