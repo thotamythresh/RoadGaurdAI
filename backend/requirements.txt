@@ -8,3 +8,5 @@ pydantic
 pymysql
 mysql-connector-python
 python-dotenv
+argon2-cffi
+email-validator

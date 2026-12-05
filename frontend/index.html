@@ -8,7 +8,136 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <main id="authScreen" class="auth-screen" aria-labelledby="authTitle">
+    <section class="auth-card">
+      <div class="auth-brand">
+        <div class="auth-brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L3 6.5v5.8c0 5.3 3.8 10.2 9 11.7 5.2-1.5 9-6.4 9-11.7V6.5L12 2z" />
+            <path d="M9 12l2 2 4-4" />
+          </svg>
+        </div>
+        <div>
+          <strong>RoadGuardAI</strong>
+          <span>Safety Intelligence</span>
+        </div>
+      </div>
+
+      <div class="auth-heading">
+        <span class="auth-eyebrow">YOUR ROAD SAFETY WORKSPACE</span>
+        <h1 id="authTitle">Welcome back</h1>
+        <p id="authSubtitle">Sign in to continue to your RoadGuardAI dashboard.</p>
+      </div>
+
+      <div class="auth-tabs" role="tablist" aria-label="Account access">
+        <button type="button" id="showLoginTab" class="auth-tab active" role="tab" aria-selected="true" aria-controls="loginForm">Sign in</button>
+        <button type="button" id="showRegisterTab" class="auth-tab" role="tab" aria-selected="false" aria-controls="registerForm">Create account</button>
+      </div>
+
+      <div id="authMessage" class="auth-message hidden" role="status" aria-live="polite"></div>
+
+      <form id="loginForm" class="auth-form" autocomplete="on">
+        <label class="auth-field" for="loginIdentifier">
+          <span>Email or username</span>
+          <input id="loginIdentifier" name="username" type="text" autocomplete="username" maxlength="254" required placeholder="you@example.com" />
+        </label>
+
+        <label class="auth-field" for="loginPassword">
+          <span>Password</span>
+          <span class="auth-password-wrap">
+            <input id="loginPassword" name="password" type="password" autocomplete="current-password" maxlength="128" required placeholder="Enter your password" />
+            <button type="button" class="auth-password-toggle" data-password-toggle="loginPassword" aria-label="Show password" aria-pressed="false">Show</button>
+          </span>
+        </label>
+
+        <div class="auth-form-options">
+          <label class="auth-checkbox">
+            <input id="rememberMe" type="checkbox" />
+            <span>Remember me</span>
+          </label>
+          <button type="button" id="forgotPasswordLink" class="auth-text-button">Forgot password?</button>
+        </div>
+
+        <button id="loginSubmitBtn" type="submit" class="auth-submit">
+          <span>Sign in</span>
+          <span aria-hidden="true">&rarr;</span>
+        </button>
+        <p class="auth-switch-copy">New to RoadGuardAI? <button type="button" class="auth-text-button" data-show-register>Create an account</button></p>
+      </form>
+
+      <form id="registerForm" class="auth-form hidden" autocomplete="on">
+        <label class="auth-field" for="registerFullName">
+          <span>Full name</span>
+          <input id="registerFullName" name="name" type="text" autocomplete="name" minlength="1" maxlength="120" required placeholder="Your full name" />
+        </label>
+
+        <label class="auth-field" for="registerEmail">
+          <span>Email address</span>
+          <input id="registerEmail" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com" />
+        </label>
+
+        <label class="auth-field" for="registerUsername">
+          <span>Username</span>
+          <input id="registerUsername" name="username" type="text" autocomplete="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.-]{3,32}" required placeholder="Choose a username" />
+          <small>3–32 letters, numbers, dots, underscores or hyphens.</small>
+        </label>
+
+        <label class="auth-field" for="registerPassword">
+          <span>Password</span>
+          <span class="auth-password-wrap">
+            <input id="registerPassword" name="new-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required placeholder="At least 12 characters" />
+            <button type="button" class="auth-password-toggle" data-password-toggle="registerPassword" aria-label="Show password" aria-pressed="false">Show</button>
+          </span>
+        </label>
+        <div class="auth-strength" aria-live="polite">
+          <div class="auth-strength-track" role="progressbar" aria-label="Password strength" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <span id="passwordStrengthText">Use at least 12 characters.</span>
+        </div>
+
+        <label class="auth-field" for="registerConfirmPassword">
+          <span>Confirm password</span>
+          <span class="auth-password-wrap">
+            <input id="registerConfirmPassword" name="confirm-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required placeholder="Enter your password again" />
+            <button type="button" class="auth-password-toggle" data-password-toggle="registerConfirmPassword" aria-label="Show password" aria-pressed="false">Show</button>
+          </span>
+        </label>
+
+        <label class="auth-checkbox auth-terms">
+          <input id="registerTerms" type="checkbox" required />
+          <span>I accept the Terms &amp; Conditions.</span>
+        </label>
+        <details class="auth-terms-details">
+          <summary>Read Terms &amp; Conditions</summary>
+          <p>RoadGuardAI provides informational accident-severity estimates, not emergency dispatch or professional safety advice. Keep your account credentials private and only submit information you are authorized to share.</p>
+        </details>
+
+        <button id="registerSubmitBtn" type="submit" class="auth-submit">
+          <span>Create account</span>
+          <span aria-hidden="true">&rarr;</span>
+        </button>
+        <p class="auth-switch-copy">Already registered? <button type="button" class="auth-text-button" data-show-login>Sign in</button></p>
+      </form>
+
+      <p class="auth-security-note"><span aria-hidden="true">&#128274;</span> Your password is securely hashed. Sessions are protected by an HttpOnly cookie.</p>
+    </section>
+    <aside class="auth-aside" aria-hidden="true">
+      <div class="auth-aside-content">
+        <span class="auth-aside-kicker">SEE THE ROAD AHEAD</span>
+        <h2>Make every journey a safer one.</h2>
+        <p>Bring accident insights, severity predictions and safety tools together in one clear workspace.</p>
+        <div class="auth-aside-points">
+          <span><i></i> Predict with a trained machine-learning model</span>
+          <span><i></i> Explore accident hotspots across the US</span>
+          <span><i></i> Keep your saved assessments private</span>
+        </div>
+      </div>
+      <div class="auth-aside-footer">ROADGUARDAI <span>•</span> SAFETY INTELLIGENCE</div>
+    </aside>
+  </main>
+
+  <div id="appShell" class="app-shell hidden" aria-hidden="true">
     <!-- Mobile Sidebar Backdrop -->
     <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
 
@@ -107,6 +236,10 @@
           <button type="button" id="toggleApiConfigBtn" class="btn btn-outline btn-sm" aria-expanded="false" aria-controls="apiConfigBar">
             API Settings
           </button>
+          <div id="accountControls" class="account-controls hidden">
+            <span id="currentUserName" class="account-name"></span>
+            <button type="button" id="logoutBtn" class="btn btn-outline btn-sm">Sign out</button>
+          </div>
         </div>
       </header>
 

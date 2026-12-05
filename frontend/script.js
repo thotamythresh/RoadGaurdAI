@@ -247,6 +247,9 @@
 
   const appState = {
     apiBaseUrl: getInitialApiBaseUrl(),
+    user: null,
+    isCheckingSession: true,
+    isHandlingExpiredSession: false,
     backendConnected: false,
     modelInfo: null,
     historyRecords: [],
@@ -315,6 +318,7 @@
     const url = `${appState.apiBaseUrl}${path}`;
     const config = {
       ...options,
+      credentials: "include",
       headers: {
         Accept: "application/json",
         ...(options.body ? { "Content-Type": "application/json" } : {}),
@@ -361,10 +365,212 @@
       }
       const err = new Error(detailMessage);
       err.status = response.status;
+      if (
+        response.status === 401 &&
+        appState.user &&
+        !path.startsWith("/auth/")
+      ) {
+        handleExpiredSession();
+      }
       throw err;
     }
 
     return payload;
+  }
+
+  // ==================== ACCOUNT ACCESS ====================
+  function setAuthMessage(message, type = "info") {
+    const element = $("authMessage");
+    element.textContent = message;
+    element.className = `auth-message ${type}`;
+  }
+
+  function clearAuthMessage() {
+    $("authMessage").textContent = "";
+    $("authMessage").className = "auth-message hidden";
+  }
+
+  function showAuthMode(mode) {
+    const registering = mode === "register";
+    $("loginForm").classList.toggle("hidden", registering);
+    $("registerForm").classList.toggle("hidden", !registering);
+    $("showLoginTab").classList.toggle("active", !registering);
+    $("showRegisterTab").classList.toggle("active", registering);
+    $("showLoginTab").setAttribute("aria-selected", String(!registering));
+    $("showRegisterTab").setAttribute("aria-selected", String(registering));
+    $("authTitle").textContent = registering ? "Create your account" : "Welcome back";
+    $("authSubtitle").textContent = registering
+      ? "Set up your secure RoadGuardAI account."
+      : "Sign in to continue to your RoadGuardAI dashboard.";
+    clearAuthMessage();
+  }
+
+  function showAuthScreen(message = "", type = "info") {
+    appState.user = null;
+    appState.isHandlingExpiredSession = false;
+    $("accountControls").classList.add("hidden");
+    $("appShell").classList.add("hidden");
+    $("appShell").setAttribute("aria-hidden", "true");
+    $("authScreen").classList.remove("hidden");
+    if (message) setAuthMessage(message, type);
+  }
+
+  async function showApplication(user) {
+    appState.user = user;
+    appState.isHandlingExpiredSession = false;
+    $("currentUserName").textContent = user.full_name;
+    $("accountControls").classList.remove("hidden");
+    $("authScreen").classList.add("hidden");
+    $("appShell").classList.remove("hidden");
+    $("appShell").setAttribute("aria-hidden", "false");
+    await refreshDashboardData();
+    loadHistory();
+    loadModelInfo();
+  }
+
+  function handleExpiredSession() {
+    if (!appState.user || appState.isHandlingExpiredSession) return;
+    appState.isHandlingExpiredSession = true;
+    $("accountControls").classList.add("hidden");
+    showAuthScreen("Your session expired. Please sign in again.", "info");
+  }
+
+  function setFormLoading(button, loading, text) {
+    button.disabled = loading;
+    button.querySelector("span").textContent = loading ? text : button.dataset.label;
+  }
+
+  async function handleLoginSubmit(event) {
+    event.preventDefault();
+    if (appState.isCheckingSession) return;
+    clearAuthMessage();
+    const button = $("loginSubmitBtn");
+    if (!button.dataset.label) button.dataset.label = button.querySelector("span").textContent;
+    setFormLoading(button, true, "Signing in...");
+
+    try {
+      const result = await apiRequest("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          identifier: $("loginIdentifier").value.trim(),
+          password: $("loginPassword").value,
+          remember_me: $("rememberMe").checked
+        })
+      });
+      $("loginPassword").value = "";
+      await showApplication(result.user);
+    } catch (error) {
+      setAuthMessage(error.message || "Unable to sign in. Please try again.", "error");
+    } finally {
+      setFormLoading(button, false, "");
+    }
+  }
+
+  async function handleRegisterSubmit(event) {
+    event.preventDefault();
+    if (appState.isCheckingSession) return;
+    clearAuthMessage();
+    if ($("registerPassword").value !== $("registerConfirmPassword").value) {
+      setAuthMessage("Your passwords do not match.", "error");
+      $("registerConfirmPassword").focus();
+      return;
+    }
+    if (!$("registerTerms").checked) {
+      setAuthMessage("Please accept the Terms & Conditions to continue.", "error");
+      return;
+    }
+
+    const button = $("registerSubmitBtn");
+    if (!button.dataset.label) button.dataset.label = button.querySelector("span").textContent;
+    setFormLoading(button, true, "Creating account...");
+
+    try {
+      const result = await apiRequest("/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          full_name: $("registerFullName").value.trim(),
+          email: $("registerEmail").value.trim(),
+          username: $("registerUsername").value.trim(),
+          password: $("registerPassword").value,
+          confirm_password: $("registerConfirmPassword").value,
+          terms_accepted: $("registerTerms").checked
+        })
+      });
+      $("registerForm").reset();
+      updatePasswordStrength("");
+      showAuthMode("login");
+      $("loginIdentifier").value = result.user.email;
+      setAuthMessage("Account created successfully. Sign in with your new credentials.", "success");
+      $("loginPassword").focus();
+    } catch (error) {
+      setAuthMessage(error.message || "Unable to create your account. Please try again.", "error");
+    } finally {
+      setFormLoading(button, false, "");
+    }
+  }
+
+  async function handleLogout() {
+    const button = $("logoutBtn");
+    button.disabled = true;
+    button.textContent = "Signing out...";
+    try {
+      await apiRequest("/auth/logout", { method: "POST" });
+      $("loginForm").reset();
+      showAuthMode("login");
+      showAuthScreen();
+    } catch (error) {
+      showGlobalAlert("Sign-out failed", error.message || "Please try again.");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Sign out";
+    }
+  }
+
+  function updatePasswordStrength(password) {
+    const meter = document.querySelector(".auth-strength-track");
+    const score = [
+      password.length >= 12,
+      /[a-z]/.test(password) && /[A-Z]/.test(password),
+      /\d/.test(password),
+      /[^A-Za-z0-9]/.test(password)
+    ].filter(Boolean).length;
+    meter.dataset.strength = String(score);
+    meter.setAttribute("aria-valuenow", String(score));
+    const labels = ["Use at least 12 characters.", "Weak", "Fair", "Good", "Strong"];
+    $("passwordStrengthText").textContent = labels[score];
+  }
+
+  function wireAuthEvents() {
+    $("showLoginTab").addEventListener("click", () => showAuthMode("login"));
+    $("showRegisterTab").addEventListener("click", () => showAuthMode("register"));
+    document.querySelectorAll("[data-show-register]").forEach((button) => {
+      button.addEventListener("click", () => showAuthMode("register"));
+    });
+    document.querySelectorAll("[data-show-login]").forEach((button) => {
+      button.addEventListener("click", () => showAuthMode("login"));
+    });
+    $("loginForm").addEventListener("submit", handleLoginSubmit);
+    $("registerForm").addEventListener("submit", handleRegisterSubmit);
+    $("logoutBtn").addEventListener("click", handleLogout);
+    $("forgotPasswordLink").addEventListener("click", () => {
+      setAuthMessage(
+        "Password recovery is not configured yet. Please contact your RoadGuardAI administrator.",
+        "info"
+      );
+    });
+    $("registerPassword").addEventListener("input", (event) => {
+      updatePasswordStrength(event.target.value);
+    });
+    document.querySelectorAll("[data-password-toggle]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const input = $(button.dataset.passwordToggle);
+        const showing = input.type === "password";
+        input.type = showing ? "text" : "password";
+        button.textContent = showing ? "Hide" : "Show";
+        button.setAttribute("aria-label", showing ? "Hide password" : "Show password");
+        button.setAttribute("aria-pressed", String(showing));
+      });
+    });
   }
 
   // ==================== NAVIGATION ====================
@@ -2672,11 +2878,20 @@
     applyFormValues(DEFAULT_FORM_VALUES);
     loadLocalModulePreferences();
     renderEmergencyLocationDisplay();
+    wireAuthEvents();
     wireEvents();
 
-    await refreshDashboardData();
-    loadHistory();
-    loadModelInfo();
+    try {
+      const user = await apiRequest("/auth/me");
+      await showApplication(user);
+    } catch (error) {
+      const message = error.status === 401
+        ? ""
+        : "Unable to verify your session. Check the API connection and try again.";
+      showAuthScreen(message, message ? "error" : "info");
+    } finally {
+      appState.isCheckingSession = false;
+    }
   }
 
   document.addEventListener("DOMContentLoaded", init);

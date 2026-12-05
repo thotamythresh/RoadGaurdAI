@@ -2,9 +2,9 @@ from functools import lru_cache
 from urllib.parse import urlencode
 import urllib.request
 import urllib.error
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 import pandas as pd
 import joblib
@@ -13,6 +13,7 @@ import os
 
 # Import MySQL connection function
 from database import get_connection
+from auth import get_current_user, router as auth_router, validate_request_origin
 
 
 # --------------------------------
@@ -24,16 +25,36 @@ app = FastAPI(
     description="Road Accident Severity Prediction API",
     version="1.0.0"
 )
+ALLOWED_FRONTEND_ORIGINS = {
+    "http://127.0.0.1:5500",
+    "http://localhost:5500",
+}
+ALLOWED_FRONTEND_ORIGINS.update(
+    origin.strip()
+    for origin in os.getenv("FRONTEND_ORIGINS", "").split(",")
+    if origin.strip()
+)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://127.0.0.1:5500",
-        "http://localhost:5500"
-    ],
+    allow_origins=sorted(ALLOWED_FRONTEND_ORIGINS),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(auth_router)
+
+
+@app.middleware("http")
+async def protect_cookie_mutations(request: Request, call_next):
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        try:
+            validate_request_origin(request, ALLOWED_FRONTEND_ORIGINS)
+        except HTTPException as error:
+            return JSONResponse(
+                status_code=error.status_code,
+                content={"detail": error.detail},
+            )
+    return await call_next(request)
 
 # --------------------------------
 # 2. LOAD ML MODEL AND METADATA
@@ -75,7 +96,7 @@ def load_hotspot_rows():
         subset=["Start_Lat", "Start_Lng", "Severity"]
     )
 
-@app.get("/hotspots")
+@app.get("/hotspots", dependencies=[Depends(get_current_user)])
 def get_hotspots(
     limit: int = Query(default=100, ge=1, le=500),
     min_accidents: int = Query(default=5, ge=1),
@@ -216,7 +237,10 @@ def model_info():
 # --------------------------------
 
 @app.post("/predict")
-def predict_accident(data: AccidentInput):
+def predict_accident(
+    data: AccidentInput,
+    current_user: dict = Depends(get_current_user),
+):
 
     connection = None
     cursor = None
@@ -257,6 +281,7 @@ def predict_accident(data: AccidentInput):
 
         insert_query = """
         INSERT INTO prediction_history (
+            user_id,
             Start_Lat, Start_Lng,
             Junction, Traffic_Signal,
             Month, Day, Hour, DayOfWeek,
@@ -265,7 +290,7 @@ def predict_accident(data: AccidentInput):
             predicted_severity, class_probabilities
         )
         VALUES (
-            %s, %s, %s, %s,
+            %s, %s, %s, %s, %s,
             %s, %s, %s, %s,
             %s, %s, %s,
             %s, %s, %s,
@@ -274,6 +299,7 @@ def predict_accident(data: AccidentInput):
         """
 
         values = (
+            current_user["id"],
             data.Start_Lat,
             data.Start_Lng,
             data.Junction,
@@ -329,7 +355,8 @@ def predict_accident(data: AccidentInput):
 #TO DISPLAY PREDICTION HISTORY IN FRONTEND
 @app.get("/history")
 def get_prediction_history(
-    limit: int = Query(default=20, ge=1, le=100)
+    limit: int = Query(default=20, ge=1, le=100),
+    current_user: dict = Depends(get_current_user),
 ):
     connection = None
     cursor = None
@@ -354,9 +381,10 @@ def get_prediction_history(
                 class_probabilities,
                 created_at
             FROM prediction_history
+            WHERE user_id = %s
             ORDER BY created_at DESC, id DESC
             LIMIT %s
-        """, (limit,))
+        """, (current_user["id"], limit))
 
         records = cursor.fetchall()
 
@@ -390,7 +418,10 @@ def get_prediction_history(
         if connection and connection.is_connected():
             connection.close()
 @app.get("/history/{prediction_id}")
-def get_prediction_by_id(prediction_id: int):
+def get_prediction_by_id(
+    prediction_id: int,
+    current_user: dict = Depends(get_current_user),
+):
 
     connection = None
     cursor = None
@@ -409,8 +440,8 @@ def get_prediction_by_id(prediction_id: int):
         cursor.execute("""
             SELECT *
             FROM prediction_history
-            WHERE id = %s
-        """, (prediction_id,))
+            WHERE id = %s AND user_id = %s
+        """, (prediction_id, current_user["id"]))
 
         record = cursor.fetchone()
 
@@ -427,6 +458,7 @@ def get_prediction_by_id(prediction_id: int):
 
         if record["created_at"]:
             record["created_at"] = record["created_at"].isoformat()
+        record.pop("user_id", None)
 
         return record
 
@@ -468,7 +500,10 @@ class EmergencyRequest(BaseModel):
 # --------------------------------
 
 @app.post("/emergency-requests")
-def create_emergency_request(data: EmergencyRequest):
+def create_emergency_request(
+    data: EmergencyRequest,
+    current_user: dict = Depends(get_current_user),
+):
 
     connection = None
     cursor = None
@@ -487,6 +522,7 @@ def create_emergency_request(data: EmergencyRequest):
 
         insert_query = """
         INSERT INTO emergency_requests (
+            user_id,
             latitude,
             longitude,
             address,
@@ -497,10 +533,11 @@ def create_emergency_request(data: EmergencyRequest):
             request_status,
             dispatch_status
         )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """
 
         values = (
+            current_user["id"],
             data.latitude,
             data.longitude,
             data.address,
@@ -554,7 +591,8 @@ def create_emergency_request(data: EmergencyRequest):
 
 @app.get("/emergency-requests")
 def get_emergency_requests(
-    limit: int = Query(default=20, ge=1, le=100)
+    limit: int = Query(default=20, ge=1, le=100),
+    current_user: dict = Depends(get_current_user),
 ):
 
     connection = None
@@ -575,13 +613,15 @@ def get_emergency_requests(
         cursor.execute("""
             SELECT *
             FROM emergency_requests
+            WHERE user_id = %s
             ORDER BY created_at DESC, id DESC
             LIMIT %s
-        """, (limit,))
+        """, (current_user["id"], limit))
 
         records = cursor.fetchall()
 
         for record in records:
+            record.pop("user_id", None)
             if record["created_at"]:
                 record["created_at"] = (
                     record["created_at"].isoformat()
@@ -615,7 +655,7 @@ def get_emergency_requests(
 # 12. NEARBY HOSPITAL SEARCH
 # --------------------------------
 
-@app.get("/nearby-hospitals")
+@app.get("/nearby-hospitals", dependencies=[Depends(get_current_user)])
 def get_nearby_hospitals(
     latitude: float = Query(ge=-90, le=90),
     longitude: float = Query(ge=-180, le=180),
@@ -747,7 +787,7 @@ def get_nearby_hospitals(
 # 13. NEARBY AMBULANCE SERVICES SEARCH
 # --------------------------------
 
-@app.get("/nearby-ambulance-services")
+@app.get("/nearby-ambulance-services", dependencies=[Depends(get_current_user)])
 def get_nearby_ambulance_services(
     latitude: float = Query(ge=-90, le=90),
     longitude: float = Query(ge=-180, le=180),
@@ -873,7 +913,7 @@ def get_nearby_ambulance_services(
 # --------------------------------
 
 @app.get("/dashboard-stats")
-def get_dashboard_stats():
+def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
     """Return aggregated RoadGuardAI prediction statistics from prediction_history."""
     connection = None
     cursor = None
@@ -893,7 +933,8 @@ def get_dashboard_stats():
         cursor.execute("""
             SELECT COUNT(*) AS total_predictions
             FROM prediction_history
-        """)
+            WHERE user_id = %s
+        """, (current_user["id"],))
         total_row = cursor.fetchone()
         total_predictions = int(total_row["total_predictions"]) if total_row else 0
 
@@ -901,8 +942,9 @@ def get_dashboard_stats():
         cursor.execute("""
             SELECT predicted_severity, COUNT(*) AS prediction_count
             FROM prediction_history
+            WHERE user_id = %s
             GROUP BY predicted_severity
-        """)
+        """, (current_user["id"],))
         severity_counts = {"1": 0, "2": 0, "3": 0, "4": 0}
         for row in cursor.fetchall():
             sev_key = str(int(row["predicted_severity"]))
@@ -915,9 +957,10 @@ def get_dashboard_stats():
                 COALESCE(NULLIF(TRIM(State), ''), 'Unknown') AS state_name,
                 COUNT(*) AS prediction_count
             FROM prediction_history
+            WHERE user_id = %s
             GROUP BY state_name
             ORDER BY prediction_count DESC, state_name ASC
-        """)
+        """, (current_user["id"],))
         state_wise = [
             {
                 "state": row["state_name"],
@@ -933,9 +976,10 @@ def get_dashboard_stats():
                 predicted_severity,
                 COUNT(*) AS prediction_count
             FROM prediction_history
+            WHERE user_id = %s
             GROUP BY state_name, predicted_severity
             ORDER BY state_name ASC, predicted_severity ASC
-        """)
+        """, (current_user["id"],))
         state_severity_map = {}
         for row in cursor.fetchall():
             state_name = row["state_name"]
