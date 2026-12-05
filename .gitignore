@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+*.sqlite
+*.sqlite3
+*.db
+.DS_Store
+.ipynb_checkpoints/
+US_Accidents_Last_3_Years.csv
+roadguardai_model_output/
+backend/venv/

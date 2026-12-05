@@ -1,0 +1,60 @@
+{
+    "project": "RoadGuardAI",
+    "model_name": "Random Forest",
+    "model_selection": "Baseline selected after controlled comparison",
+    "features": [
+        "Start_Lat",
+        "Start_Lng",
+        "Junction",
+        "Traffic_Signal",
+        "Month",
+        "Day",
+        "Hour",
+        "DayOfWeek",
+        "IsWeekend",
+        "IsRushHour",
+        "IsNight",
+        "State",
+        "Timezone",
+        "Weather_Condition"
+    ],
+    "numeric_features": [
+        "Start_Lat",
+        "Start_Lng",
+        "Junction",
+        "Traffic_Signal",
+        "Month",
+        "Day",
+        "Hour",
+        "DayOfWeek",
+        "IsWeekend",
+        "IsRushHour",
+        "IsNight"
+    ],
+    "categorical_features": [
+        "State",
+        "Timezone",
+        "Weather_Condition"
+    ],
+    "target": "Severity",
+    "classes": [
+        1,
+        2,
+        3,
+        4
+    ],
+    "parameters": {
+        "n_estimators": 150,
+        "max_depth": 25,
+        "min_samples_split": 5,
+        "min_samples_leaf": 2,
+        "class_weight": "balanced",
+        "random_state": 42
+    },
+    "evaluation_method": "Stratified holdout",
+    "training_rows": 32000,
+    "testing_rows": 8000,
+    "accuracy": 0.8425,
+    "balanced_accuracy": 0.48063626815677385,
+    "macro_f1": 0.44739534324739183
+}

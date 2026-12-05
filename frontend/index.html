@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoadGuardAI — Road Safety &amp; Severity Intelligence Platform</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
+    <!-- ==================== SIDEBAR NAVIGATION ==================== -->
+    <aside id="sidebar" class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L3 6.5v5.8c0 5.3 3.8 10.2 9 11.7 5.2-1.5 9-6.4 9-11.7V6.5L12 2z" />
+            <path d="M9 12l2 2 4-4" />
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <span class="brand-name">RoadGuardAI</span>
+          <span class="brand-tagline">Safety Intelligence</span>
+        </div>
+        <button type="button" id="closeSidebarBtn" class="sidebar-close-btn" aria-label="Close navigation">&times;</button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <div class="nav-group">
+          <span class="nav-group-label">Core Platform</span>
+          <button type="button" class="nav-item active" data-page="dashboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>
+            <span>Dashboard</span>
+          </button>
+
+          <button type="button" class="nav-item" data-page="predict">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3v3" /><path d="M18.36 5.64l-2.12 2.12" /><path d="M21 12h-3" /><path d="M6 12H3" /><path d="M7.76 7.76L5.64 5.64" /><path d="M12 12l4-2" /><circle cx="12" cy="14" r="7" /></svg>
+            <span>Accident Severity Prediction</span>
+          </button>
+
+          <button type="button" class="nav-item" data-page="history">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" /></svg>
+            <span>Prediction History</span>
+            <span id="navHistoryBadge" class="nav-badge">0</span>
+          </button>
+
+          <button type="button" class="nav-item" data-page="police-dashboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2l7 3v6c0 5-3.5 9.4-7 11-3.5-1.6-7-6-7-11V5l7-3z" /><path d="M9 12h6" /><path d="M12 9v6" /></svg>
+            <span>Police Dashboard</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <span class="nav-group-label">Safety Modules</span>
+          <button type="button" class="nav-item" data-page="emergency">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="M12 8v6" /><path d="M9 11h6" /></svg>
+            <span>Emergency Assistance</span>
+            <span class="nav-tag">Info</span>
+          </button>
+
+          <button type="button" class="nav-item" data-page="hotspot-map">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" /><line x1="9" y1="3" x2="9" y2="18" /><line x1="15" y1="6" x2="15" y2="21" /></svg>
+            <span>Accident Hotspot Map</span>
+            <span class="nav-tag">Live</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <span class="nav-group-label">System</span>
+          <button type="button" class="nav-item" data-page="about">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
+            <span>About RoadGuardAI</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-endpoint-box">
+          <span class="sidebar-endpoint-label">Backend Endpoint</span>
+          <code id="sidebarApiUrl">http://127.0.0.1:5000</code>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN WORKSPACE ==================== -->
+    <div class="workspace">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="openSidebarBtn" class="menu-toggle-btn" aria-label="Open navigation">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
+          </button>
+          <div>
+            <h1 id="pageTitle" class="page-title">Dashboard</h1>
+            <p id="pageSubtitle" class="page-subtitle">Real-time overview of RoadGuardAI predictions and system status</p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div id="apiStatusPill" class="status-pill status-checking" title="FastAPI backend status">
+            <span class="status-dot"></span>
+            <span id="apiStatusText">Checking API...</span>
+          </div>
+          <button type="button" id="toggleApiConfigBtn" class="btn btn-outline btn-sm" aria-expanded="false" aria-controls="apiConfigBar">
+            API Settings
+          </button>
+        </div>
+      </header>
+
+      <!-- Collapsible API Config Drawer -->
+      <div id="apiConfigBar" class="api-config-bar hidden">
+        <div class="api-config-inner">
+          <div class="api-config-fields">
+            <label for="apiBaseUrlInput">FastAPI Base URL</label>
+            <input type="url" id="apiBaseUrlInput" placeholder="http://127.0.0.1:5000" spellcheck="false" />
+            <button type="button" id="saveApiUrlBtn" class="btn btn-primary btn-sm">Apply &amp; Test</button>
+            <button type="button" id="resetApiUrlBtn" class="btn btn-ghost btn-sm">Reset Default</button>
+          </div>
+          <p class="api-config-hint">
+            Default backend: <code>http://127.0.0.1:5000</code>
+          </p>
+        </div>
+      </div>
+
+      <!-- Global Backend Alert -->
+      <div id="globalAlert" class="global-alert-wrap hidden">
+        <div class="alert alert-warning" role="alert">
+          <div class="alert-body">
+            <strong id="globalAlertTitle">Backend Notice</strong>
+            <p id="globalAlertMessage"></p>
+          </div>
+          <button type="button" id="dismissGlobalAlertBtn" class="btn-icon" aria-label="Dismiss alert">&times;</button>
+        </div>
+      </div>
+
+      <!-- Main Page Content -->
+      <main class="content-area">
+        <!-- ==================== 1. DASHBOARD ==================== -->
+        <section id="page-dashboard" class="page-view active">
+          <!-- Hero / Quick Action + Connection Strip -->
+          <div class="dashboard-hero">
+            <div class="hero-copy">
+              <span class="hero-eyebrow">Road Safety Telemetry</span>
+              <h2>Monitor severity trends and run instant 14-feature assessments</h2>
+              <p>
+                Powered by the RoadGuardAI Random Forest classifier and persisted to MySQL. All dashboard metrics below reflect live records returned by your backend.
+              </p>
+            </div>
+            <div class="hero-actions">
+              <button type="button" id="dashQuickPredictBtn" class="btn btn-cyan btn-md">
+                + Run Severity Prediction
+              </button>
+              <button type="button" id="dashRefreshBtn" class="btn btn-outline-light btn-md">
+                Refresh Data
+              </button>
+            </div>
+          </div>
+
+          <!-- KPI Row -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-head">
+                <span class="kpi-label">Total Predictions (Loaded)</span>
+                <span class="kpi-icon kpi-icon-cyan">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10" /><path d="M18 20V4" /><path d="M6 20v-4" /></svg>
+                </span>
+              </div>
+              <strong id="dashTotalPredictions" class="kpi-value">--</strong>
+              <span id="dashTotalNote" class="kpi-foot">From GET /history (up to 100 latest)</span>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-head">
+                <span class="kpi-label">Most Common Severity</span>
+                <span class="kpi-icon kpi-icon-navy">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><path d="M12 8v4l2 2" /></svg>
+                </span>
+              </div>
+              <strong id="dashTopSeverity" class="kpi-value">--</strong>
+              <span id="dashTopSeverityShare" class="kpi-foot">Across loaded records</span>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-head">
+                <span class="kpi-label">High-Severity Cases (3 &amp; 4)</span>
+                <span class="kpi-icon kpi-icon-amber">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
+                </span>
+              </div>
+              <strong id="dashHighSeverityCount" class="kpi-value">--</strong>
+              <span id="dashHighSeverityPct" class="kpi-foot">Serious &amp; critical classifications</span>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-head">
+                <span class="kpi-label">Backend &amp; Model Status</span>
+                <span class="kpi-icon kpi-icon-emerald">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="8" rx="2" /><rect x="2" y="13" width="20" height="8" rx="2" /><line x1="6" y1="7" x2="6.01" y2="7" /><line x1="6" y1="17" x2="6.01" y2="17" /></svg>
+                </span>
+              </div>
+              <strong id="dashBackendStatus" class="kpi-value kpi-value-sm">Checking...</strong>
+              <span id="dashModelName" class="kpi-foot">Model: --</span>
+            </div>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="dashboard-charts-grid">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Severity Distribution</h3>
+                  <p class="card-subtitle">Breakdown of predicted severity levels (1–4) from stored history</p>
+                </div>
+              </div>
+              <div id="dashSeverityChart" class="chart-box">
+                <p class="muted-text">Waiting for history data...</p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Prediction Activity</h3>
+                  <p class="card-subtitle">Daily prediction volume grouped by <code>created_at</code> date</p>
+                </div>
+              </div>
+              <div id="dashActivityChart" class="chart-box">
+                <p class="muted-text">Waiting for history data...</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Predictions Card -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Recent Predictions</h3>
+                <p class="card-subtitle">Latest 5 assessments saved in MySQL</p>
+              </div>
+              <button type="button" id="dashViewAllHistoryBtn" class="btn btn-outline btn-sm">
+                View Full History &rarr;
+              </button>
+            </div>
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Prediction ID</th>
+                    <th>Location</th>
+                    <th>Predicted Severity</th>
+                    <th>Date &amp; Time</th>
+                    <th class="text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="dashRecentTableBody">
+                  <tr>
+                    <td colspan="5" class="table-empty">Loading recent predictions...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 2. ACCIDENT SEVERITY PREDICTION ==================== -->
+        <section id="page-predict" class="page-view">
+          <div class="predict-grid">
+            <!-- Left: 14-Feature Form -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Incident Parameters (14 Features)</h2>
+                  <p class="card-subtitle">Consistent US location, roadway, temporal, and weather inputs</p>
+                </div>
+                <div class="header-btn-group">
+                  <button type="button" class="btn btn-ghost btn-xs" id="fillCurrentTimeBtn">Set to Now</button>
+                  <button type="button" class="btn btn-ghost btn-xs" id="resetFormBtn">Reset</button>
+                </div>
+              </div>
+
+              <!-- Quick Scenario Presets -->
+              <div class="presets-bar">
+                <span class="presets-label">Quick Presets:</span>
+                <div class="preset-chips">
+                  <button type="button" class="chip-btn" data-scenario="dayClearLA">LA Daytime Fair</button>
+                  <button type="button" class="chip-btn" data-scenario="rushRainNYC">NYC Rush-Hour Rain</button>
+                  <button type="button" class="chip-btn" data-scenario="nightSnowChicago">Chicago Night Snow</button>
+                  <button type="button" class="chip-btn" data-scenario="junctionMiami">Miami Storm Junction</button>
+                </div>
+              </div>
+
+              <form id="predictionForm" novalidate>
+                <!-- 1. Location & Region with Autocomplete + Consistency Guard -->
+                <fieldset class="form-section">
+                  <legend>1. Location, State &amp; Timezone</legend>
+
+                  <div class="form-group autocomplete-wrap">
+                    <label for="locationSearchInput">City / Location Autocomplete</label>
+                    <div class="autocomplete-input-row">
+                      <input
+                        type="search"
+                        id="locationSearchInput"
+                        placeholder="Type a US city or state (e.g., Austin, Chicago, Miami)..."
+                        autocomplete="off"
+                      />
+                      <button type="button" id="useGeolocationBtn" class="btn btn-outline btn-sm">
+                        Use GPS
+                      </button>
+                    </div>
+                    <div id="locationSuggestions" class="autocomplete-list hidden" role="listbox"></div>
+                    <span class="field-hint">Selecting a city automatically synchronizes coordinates, State, and Timezone.</span>
+                  </div>
+
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="Start_Lat">Latitude (<code>Start_Lat</code>)</label>
+                      <input type="number" id="Start_Lat" name="Start_Lat" step="0.000001" min="-90" max="90" required />
+                    </div>
+                    <div class="form-group">
+                      <label for="Start_Lng">Longitude (<code>Start_Lng</code>)</label>
+                      <input type="number" id="Start_Lng" name="Start_Lng" step="0.000001" min="-180" max="180" required />
+                    </div>
+                  </div>
+
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="State">State (<code>State</code>)</label>
+                      <select id="State" name="State" required></select>
+                    </div>
+                    <div class="form-group">
+                      <label for="Timezone">Timezone (<code>Timezone</code>)</label>
+                      <select id="Timezone" name="Timezone" required></select>
+                      <span class="field-hint" id="timezoneConstraintHint">Restricted to valid zones for selected state</span>
+                    </div>
+                  </div>
+
+                  <!-- Consistency Banner -->
+                  <div id="geoConsistencyBanner" class="geo-consistency-banner is-valid">
+                    <span id="geoConsistencyText">Location, State, and Timezone are consistent.</span>
+                    <button type="button" id="autoMatchStateBtn" class="btn btn-outline btn-xs hidden">
+                      Match Nearest State
+                    </button>
+                  </div>
+                </fieldset>
+
+                <!-- 2. Roadway & Weather -->
+                <fieldset class="form-section">
+                  <legend>2. Roadway Controls &amp; Weather</legend>
+
+                  <div class="form-group">
+                    <label for="Weather_Condition">Weather Condition (<code>Weather_Condition</code>)</label>
+                    <select id="Weather_Condition" name="Weather_Condition" required></select>
+                  </div>
+
+                  <div class="toggle-grid">
+                    <label class="toggle-card" for="Junction">
+                      <input type="checkbox" id="Junction" name="Junction" />
+                      <span class="toggle-box"></span>
+                      <span class="toggle-meta">
+                        <strong>Junction</strong>
+                        <small>Near road junction / interchange</small>
+                      </span>
+                      <span class="binary-tag" id="junctionValTag">0</span>
+                    </label>
+
+                    <label class="toggle-card" for="Traffic_Signal">
+                      <input type="checkbox" id="Traffic_Signal" name="Traffic_Signal" />
+                      <span class="toggle-box"></span>
+                      <span class="toggle-meta">
+                        <strong>Traffic Signal</strong>
+                        <small>Traffic light present at site</small>
+                      </span>
+                      <span class="binary-tag" id="trafficSignalValTag">0</span>
+                    </label>
+                  </div>
+                </fieldset>
+
+                <!-- 3. Temporal Features -->
+                <fieldset class="form-section">
+                  <legend>3. Date, Time &amp; Derived Flags</legend>
+
+                  <div class="time-helper-row">
+                    <div class="form-group">
+                      <label for="incidentDateTime">Date &amp; Time Picker</label>
+                      <input type="datetime-local" id="incidentDateTime" />
+                    </div>
+                    <label class="auto-derive-check" for="autoDeriveFlags">
+                      <input type="checkbox" id="autoDeriveFlags" checked />
+                      <span>Auto-derive Weekend, Rush Hour &amp; Night</span>
+                    </label>
+                  </div>
+
+                  <div class="form-row-4">
+                    <div class="form-group">
+                      <label for="Month"><code>Month</code></label>
+                      <input type="number" id="Month" name="Month" min="1" max="12" required />
+                    </div>
+                    <div class="form-group">
+                      <label for="Day"><code>Day</code></label>
+                      <input type="number" id="Day" name="Day" min="1" max="31" required />
+                    </div>
+                    <div class="form-group">
+                      <label for="Hour"><code>Hour</code> (0–23)</label>
+                      <input type="number" id="Hour" name="Hour" min="0" max="23" required />
+                    </div>
+                    <div class="form-group">
+                      <label for="DayOfWeek"><code>DayOfWeek</code></label>
+                      <select id="DayOfWeek" name="DayOfWeek" required>
+                        <option value="0">0 — Monday</option>
+                        <option value="1">1 — Tuesday</option>
+                        <option value="2">2 — Wednesday</option>
+                        <option value="3">3 — Thursday</option>
+                        <option value="4">4 — Friday</option>
+                        <option value="5">5 — Saturday</option>
+                        <option value="6">6 — Sunday</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="toggle-grid toggle-grid-3">
+                    <label class="toggle-card" for="IsWeekend">
+                      <input type="checkbox" id="IsWeekend" name="IsWeekend" />
+                      <span class="toggle-box"></span>
+                      <span class="toggle-meta">
+                        <strong>IsWeekend</strong>
+                        <small>Sat–Sun (DayOfWeek &ge; 5)</small>
+                      </span>
+                      <span class="binary-tag" id="isWeekendValTag">0</span>
+                    </label>
+
+                    <label class="toggle-card" for="IsRushHour">
+                      <input type="checkbox" id="IsRushHour" name="IsRushHour" />
+                      <span class="toggle-box"></span>
+                      <span class="toggle-meta">
+                        <strong>IsRushHour</strong>
+                        <small>7–9 AM or 4–7 PM</small>
+                      </span>
+                      <span class="binary-tag" id="isRushHourValTag">0</span>
+                    </label>
+
+                    <label class="toggle-card" for="IsNight">
+                      <input type="checkbox" id="IsNight" name="IsNight" />
+                      <span class="toggle-box"></span>
+                      <span class="toggle-meta">
+                        <strong>IsNight</strong>
+                        <small>8 PM – 5 AM</small>
+                      </span>
+                      <span class="binary-tag" id="isNightValTag">0</span>
+                    </label>
+                  </div>
+                </fieldset>
+
+                <div id="formErrorBox" class="alert alert-error hidden" role="alert">
+                  <div class="alert-body">
+                    <strong id="formErrorTitle">Validation Error</strong>
+                    <p id="formErrorMessage"></p>
+                  </div>
+                </div>
+
+                <div class="form-footer">
+                  <button type="submit" id="predictSubmitBtn" class="btn btn-primary btn-lg">
+                    <span class="btn-spinner hidden" id="predictSpinner"></span>
+                    <span id="predictBtnLabel">Predict Accident Severity</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Right: Result & Probability Visualization -->
+            <div class="results-column">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2>Prediction Output</h2>
+                    <p class="card-subtitle">Classification &amp; class probabilities from <code>POST /predict</code></p>
+                  </div>
+                  <span id="resultPredictionId" class="record-id-badge hidden">ID #--</span>
+                </div>
+
+                <div id="resultEmptyState" class="empty-state">
+                  <div class="empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                  </div>
+                  <h3>Awaiting Incident Assessment</h3>
+                  <p>
+                    Configure the 14 parameters on the left or choose a quick preset, then run the model to inspect severity probabilities.
+                  </p>
+                  <div class="severity-legend-mini">
+                    <span class="sev-badge sev-1">1: Minor</span>
+                    <span class="sev-badge sev-2">2: Moderate</span>
+                    <span class="sev-badge sev-3">3: Serious</span>
+                    <span class="sev-badge sev-4">4: Severe</span>
+                  </div>
+                </div>
+
+                <div id="resultActiveState" class="hidden">
+                  <div id="severityHero" class="severity-hero sev-2">
+                    <div class="severity-hero-left">
+                      <span class="severity-kicker">Predicted Severity</span>
+                      <div class="severity-value-row">
+                        <span id="severityNumber" class="severity-number">2</span>
+                        <div>
+                          <strong id="severityLabel" class="severity-label">Moderate Impact</strong>
+                          <p id="severityDesc" class="severity-desc">--</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="severity-confidence">
+                      <span>Model Confidence</span>
+                      <strong id="topConfidenceVal">--%</strong>
+                    </div>
+                  </div>
+
+                  <!-- SVG Column Chart + Horizontal Bars -->
+                  <div class="probabilities-section">
+                    <div class="section-label-row">
+                      <h3>Severity Probability Chart</h3>
+                      <span class="muted-text">Classes 1–4</span>
+                    </div>
+                    <div id="predictProbSvgChart" class="prob-svg-wrap"></div>
+                    <div id="probabilityBars" class="probability-bars"></div>
+                  </div>
+
+                  <div class="submitted-summary">
+                    <h3>Submitted Context</h3>
+                    <div id="submittedSummaryChips" class="summary-chips"></div>
+                  </div>
+
+                  <div class="result-footer-actions">
+                    <span id="saveStatusMsg" class="save-status-msg"></span>
+                    <button type="button" id="goToHistoryBtn" class="btn btn-outline btn-sm">
+                      Open History &rarr;
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>Severity Scale Reference</h3>
+                <ul class="severity-guide-list">
+                  <li><span class="sev-badge sev-1">Level 1</span><span>Minor impact — minimal traffic slowdown.</span></li>
+                  <li><span class="sev-badge sev-2">Level 2</span><span>Moderate impact — standard lane obstruction.</span></li>
+                  <li><span class="sev-badge sev-3">Level 3</span><span>Serious impact — significant multi-lane delay.</span></li>
+                  <li><span class="sev-badge sev-4">Level 4</span><span>Severe impact — extended corridor disruption.</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 3. PREDICTION HISTORY ==================== -->
+        <section id="page-history" class="page-view">
+          <div class="card">
+            <div class="card-header history-header">
+              <div>
+                <h2>Prediction History</h2>
+                <p class="card-subtitle">Saved predictions retrieved from <code>GET /history</code></p>
+              </div>
+              <div class="history-controls">
+                <label class="inline-control">
+                  <span>Severity:</span>
+                  <select id="historySeverityFilter">
+                    <option value="all">All Levels</option>
+                    <option value="1">Severity 1</option>
+                    <option value="2">Severity 2</option>
+                    <option value="3">Severity 3</option>
+                    <option value="4">Severity 4</option>
+                  </select>
+                </label>
+                <label class="inline-control">
+                  <span>Limit:</span>
+                  <select id="historyLimitSelect">
+                    <option value="10">10</option>
+                    <option value="20" selected>20</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                  </select>
+                </label>
+                <input type="search" id="historySearchInput" class="search-input" placeholder="Search ID or coordinates..." />
+                <button type="button" id="refreshHistoryBtn" class="btn btn-outline btn-sm">Refresh</button>
+              </div>
+            </div>
+
+            <div id="historyErrorBox" class="alert alert-error hidden" role="alert">
+              <div class="alert-body">
+                <strong id="historyErrorTitle">History Unavailable</strong>
+                <p id="historyErrorMessage"></p>
+              </div>
+            </div>
+
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Prediction ID</th>
+                    <th>Location</th>
+                    <th>Predicted Severity</th>
+                    <th>Date and Time</th>
+                    <th class="text-right">View Details</th>
+                  </tr>
+                </thead>
+                <tbody id="historyTableBody">
+                  <tr>
+                    <td colspan="5" class="table-empty">Loading prediction history...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 4. EMERGENCY ASSISTANCE ==================== -->
+        <section id="page-emergency" class="page-view">
+          <div class="emergency-disclaimer" role="note">
+            <strong>Informational Interface Only</strong>
+            <p>
+              RoadGuardAI does <strong>not</strong> dispatch ambulances or contact emergency services automatically. In a real emergency, call <strong>911</strong> (or your local emergency number) immediately.
+            </p>
+          </div>
+
+          <div class="two-col-grid">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Emergency Assistance Panel</h2>
+                  <p class="card-subtitle">Incident location &amp; EMS integration status</p>
+                </div>
+                <span class="status-tag-muted">Reference Only</span>
+              </div>
+
+              <div class="meta-box mb-14">
+                <span class="meta-label">Current Accident Location (Browser GPS)</span>
+                <strong id="emergencyLocationText" class="mono">Location not detected yet</strong>
+                <div class="mt-8">
+                  <button type="button" id="gpsEmergencyLocBtn" class="btn btn-primary btn-xs">Update via Browser GPS</button>
+                  <button type="button" id="syncEmergencyLocBtn" class="btn btn-outline btn-xs">Sync from Predictor</button>
+                </div>
+              </div>
+
+              <div class="meta-box mb-14">
+                <span class="meta-label">Ambulance Assistance Status</span>
+                <strong>Not Connected — No Ambulance Dispatched</strong>
+                <p class="muted-text mt-4">
+                  Automated EMS dispatch is not integrated, and no ambulance has been dispatched. Please call <strong>911</strong> or local emergency services directly if assistance is needed.
+                </p>
+              </div>
+
+              <div class="hospital-lookup-section">
+                <div class="hospital-lookup-header">
+                  <div>
+                    <h3>Nearest Hospitals</h3>
+                    <span class="muted-text">OpenStreetMap directory within 5,000 m</span>
+                  </div>
+                  <div class="hospital-lookup-actions">
+                    <span id="hospitalCountBadge" class="record-id-badge hidden">0 found</span>
+                    <button type="button" id="findHospitalsBtn" class="btn btn-cyan btn-sm">
+                      Find Nearby Hospitals
+                    </button>
+                  </div>
+                </div>
+
+                <p class="hospital-disclaimer">
+                  Hospital directory results do not confirm emergency capacity, wait times, or bed availability.
+                </p>
+
+                <div id="hospitalSearchStatus" class="hospital-status-box">
+                  Click <strong>Update via Browser GPS</strong> above, then select <strong>Find Nearby Hospitals</strong> to search within 5,000 meters.
+                </div>
+
+                <div id="hospitalResultsList" class="hospital-results-list hidden"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Emergency Contact Information</h2>
+                  <p class="card-subtitle">Standard public numbers &amp; personal local contact</p>
+                </div>
+              </div>
+
+              <div class="contact-directory">
+                <div class="contact-row">
+                  <div>
+                    <strong>Emergency Services (Police / Fire / EMS)</strong>
+                    <small>Immediate life-safety &amp; medical response (US)</small>
+                  </div>
+                  <span class="contact-number">911</span>
+                </div>
+                <div class="contact-row">
+                  <div>
+                    <strong>Traffic &amp; Road Conditions</strong>
+                    <small>Regional highway closures &amp; advisories (US)</small>
+                  </div>
+                  <span class="contact-number">511</span>
+                </div>
+              </div>
+
+              <div class="personal-contact-box">
+                <h3>Personal Emergency Contact (Saved Locally)</h3>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="emergencyContactName">Contact Name</label>
+                    <input type="text" id="emergencyContactName" placeholder="e.g., Fleet Dispatcher / Family" />
+                  </div>
+                  <div class="form-group">
+                    <label for="emergencyContactPhone">Phone Number</label>
+                    <input type="tel" id="emergencyContactPhone" placeholder="e.g., +1 (555) 010-0000" />
+                  </div>
+                </div>
+                <button type="button" id="saveEmergencyContactBtn" class="btn btn-primary btn-sm">Save Contact Locally</button>
+                <span id="emergencyContactSavedMsg" class="save-status-msg ml-8"></span>
+              </div>
+
+              <div class="hospital-lookup-section mt-16">
+                <div class="hospital-lookup-header">
+                  <div>
+                    <h3>Nearby Ambulance Services</h3>
+                    <span class="muted-text">OpenStreetMap directory within 5,000 m</span>
+                  </div>
+                  <div class="hospital-lookup-actions">
+                    <span id="ambulanceCountBadge" class="record-id-badge hidden">0 found</span>
+                    <button type="button" id="findAmbulanceBtn" class="btn btn-cyan btn-sm">
+                      Find Nearby Ambulance Services
+                    </button>
+                  </div>
+                </div>
+
+                <p class="hospital-disclaimer">
+                  These are OpenStreetMap directory listings, not confirmed available ambulances. No ambulance has been dispatched unless confirmed by an authorized dispatch system.
+                </p>
+
+                <div id="ambulanceSearchStatus" class="hospital-status-box">
+                  Click <strong>Update via Browser GPS</strong> on the left, then select <strong>Find Nearby Ambulance Services</strong> to search within 5,000 meters.
+                </div>
+
+                <div id="ambulanceResultsList" class="hospital-results-list hidden"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card mt-20">
+            <div class="card-header">
+              <div>
+                <h2>Submit Emergency Request</h2>
+                <p class="card-subtitle">Log an incident record via <code>POST /emergency-requests</code></p>
+              </div>
+              <span class="status-tag-muted">Record Only • Not 911</span>
+            </div>
+
+            <div class="hospital-disclaimer">
+              Submitting a RoadGuardAI request does <strong>not</strong> automatically contact 911 or dispatch an ambulance. In a real US emergency, call <strong>911</strong> immediately.
+            </div>
+
+            <form id="emergencyRequestForm" novalidate>
+              <div class="coord-source-bar">
+                <div class="coord-source-info">
+                  <span class="meta-label">Coordinate Source</span>
+                  <span id="emergencyCoordSourceBadge" class="coord-badge coord-badge-none">No coordinates captured yet</span>
+                </div>
+                <button type="button" id="useCurrentLocationBtn" class="btn btn-cyan btn-sm">
+                  Use My Current Location
+                </button>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="reqLatitudeDisplay">Latitude (Read-only)</label>
+                  <input type="text" id="reqLatitudeDisplay" value="Not detected yet" readonly />
+                </div>
+                <div class="form-group">
+                  <label for="reqLongitudeDisplay">Longitude (Read-only)</label>
+                  <input type="text" id="reqLongitudeDisplay" value="Not detected yet" readonly />
+                </div>
+              </div>
+
+              <div class="form-row-3">
+                <div class="form-group">
+                  <label for="emergencyAddressInput">Address</label>
+                  <input type="text" id="emergencyAddressInput" placeholder="e.g., 123 Main St" />
+                </div>
+                <div class="form-group autocomplete-wrap">
+                  <label for="emergencyCityInput">City</label>
+                  <input
+                    type="search"
+                    id="emergencyCityInput"
+                    placeholder="Search US city (e.g., New York, Los Angeles)..."
+                    autocomplete="off"
+                    role="combobox"
+                    aria-expanded="false"
+                    aria-controls="emergencyCityDropdown"
+                  />
+                  <div id="emergencyCityDropdown" class="autocomplete-list emergency-city-dropdown hidden" role="listbox"></div>
+                </div>
+                <div class="form-group">
+                  <label for="emergencyStateInput">State (Auto-filled)</label>
+                  <input type="text" id="emergencyStateInput" placeholder="Auto-filled from City" readonly />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="emergencyCallerPhone">Caller Phone Number (Optional)</label>
+                <input type="tel" id="emergencyCallerPhone" placeholder="e.g., +1 (555) 010-0000" />
+              </div>
+
+              <div class="form-group">
+                <label for="emergencyIncidentDesc">Incident Description <span class="required-mark">*</span></label>
+                <textarea id="emergencyIncidentDesc" rows="3" placeholder="Describe the incident, injuries, or roadway obstruction..." required></textarea>
+              </div>
+
+              <div id="emergencyRequestStatus" class="hospital-status-box hidden" role="status"></div>
+
+              <div id="emergencyRequestResult" class="emergency-result-box hidden">
+                <div class="emergency-result-header">
+                  <strong id="emergencyRequestSuccessMsg">Emergency request saved successfully</strong>
+                  <span id="emergencyRequestId" class="record-id-badge">ID #--</span>
+                </div>
+                <div class="detail-grid">
+                  <div class="detail-item">
+                    <span>Request Status</span>
+                    <strong id="emergencyRequestStatusVal">Submitted</strong>
+                  </div>
+                  <div class="detail-item">
+                    <span>Dispatch Status</span>
+                    <strong id="emergencyDispatchStatusVal">Not Dispatched</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-16">
+                <button type="submit" id="submitEmergencyRequestBtn" class="btn btn-primary btn-md">
+                  Submit Emergency Request
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- ==================== 6. ACCIDENT HOTSPOT MAP ==================== -->
+        <section id="page-hotspot-map" class="page-view">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Accident Hotspot Map</h2>
+                <p class="card-subtitle">0.01&deg; coordinate cells with &ge;5 recorded accidents, prioritized by Severity 3&ndash;4 count (<code>GET /hotspots</code>)</p>
+              </div>
+              <div class="hotspot-controls">
+                <label class="inline-control" for="hotspotStateFilter">
+                  <span>State</span>
+                  <select id="hotspotStateFilter" aria-label="Filter hotspots by state">
+                    <option value="">All states</option>
+                  </select>
+                </label>
+                <label class="inline-control" for="hotspotTimeFilter">
+                  <span>Time</span>
+                  <select id="hotspotTimeFilter" aria-label="Filter hotspots by time of day">
+                    <option value="all">All hours</option>
+                    <option value="rush">Rush hours (7–9 a.m., 4–7 p.m.)</option>
+                    <option value="night">Night (8 p.m.–5:59 a.m.)</option>
+                  </select>
+                </label>
+                <span id="hotspotCountBadge" class="record-id-badge">0 hotspots</span>
+                <button type="button" id="refreshHotspotsBtn" class="btn btn-outline btn-sm">Refresh Hotspots</button>
+              </div>
+            </div>
+
+            <div id="hotspotStatusBox" class="hospital-status-box mb-14 hidden" role="status"></div>
+
+            <div class="hotspot-layout">
+              <div id="hotspotMap" class="hotspot-map-canvas" role="region" aria-label="Interactive Accident Hotspot Map"></div>
+
+              <aside class="map-legend-panel">
+                <h3>Serious Rate Legend</h3>
+                <p class="muted-text legend-note">
+                  Circle color reflects <code>serious_rate_pct</code>; circle radius scales with <code>accident_count</code>. Click any marker for details.
+                </p>
+                <ul class="severity-guide-list">
+                  <li>
+                    <span class="hotspot-legend-dot" style="background: #16a34a;"></span>
+                    <span><strong>&lt; 15%</strong> — Low serious rate</span>
+                  </li>
+                  <li>
+                    <span class="hotspot-legend-dot" style="background: #d97706;"></span>
+                    <span><strong>15% – 29.9%</strong> — Moderate serious rate</span>
+                  </li>
+                  <li>
+                    <span class="hotspot-legend-dot" style="background: #ea580c;"></span>
+                    <span><strong>30% – 49.9%</strong> — High serious rate</span>
+                  </li>
+                  <li>
+                    <span class="hotspot-legend-dot" style="background: #dc2626;"></span>
+                    <span><strong>&ge; 50%</strong> — Critical serious rate</span>
+                  </li>
+                </ul>
+
+                <div class="meta-box mt-16">
+                  <span class="meta-label">Data Source</span>
+                  <strong id="hotspotDataSource">--</strong>
+                  <small id="hotspotGridSize" class="muted-text">Grid cell: --</small>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 6. POLICE / STAKEHOLDER DASHBOARD ==================== -->
+        <section id="page-police-dashboard" class="page-view">
+          <div class="dashboard-hero">
+            <div class="hero-copy">
+              <span class="hero-eyebrow">Law Enforcement &amp; Stakeholder Overview</span>
+              <h2>Police &amp; Stakeholder Analytics</h2>
+              <p>
+                Aggregated counts of <strong>RoadGuardAI model predictions</strong> from <code>prediction_history</code> (not verified real-world accident counts). Sections marked Coming Soon are reserved for upcoming modules.
+              </p>
+            </div>
+            <div class="hero-actions">
+              <button type="button" id="policeRefreshBtn" class="btn btn-cyan btn-md">
+                Refresh Analytics
+              </button>
+            </div>
+          </div>
+
+          <div id="policeStatsStatus" class="hospital-status-box mb-14 hidden"></div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-head">
+                <span class="kpi-label">Total RoadGuardAI Predictions</span>
+                <span class="kpi-icon kpi-icon-navy">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10" /><path d="M18 20V4" /><path d="M6 20v-4" /></svg>
+                </span>
+              </div>
+              <strong id="policeTotalPredictions" class="kpi-value">--</strong>
+              <span id="policeTotalNote" class="kpi-foot">Model predictions (not real-world totals)</span>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-head">
+                <span class="kpi-label">Severity 1 Predictions</span>
+                <span class="sev-badge sev-1">Level 1</span>
+              </div>
+              <strong id="policeSev1Count" class="kpi-value">--</strong>
+              <span id="policeSev1Pct" class="kpi-foot">Minor impact predictions</span>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-head">
+                <span class="kpi-label">Severity 2 Predictions</span>
+                <span class="sev-badge sev-2">Level 2</span>
+              </div>
+              <strong id="policeSev2Count" class="kpi-value">--</strong>
+              <span id="policeSev2Pct" class="kpi-foot">Moderate impact predictions</span>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-head">
+                <span class="kpi-label">Severity 3 &amp; 4 Predictions</span>
+                <span class="sev-badge sev-4">Level 3–4</span>
+              </div>
+              <strong id="policeSev34Count" class="kpi-value">--</strong>
+              <span id="policeSev34Pct" class="kpi-foot">Serious &amp; severe predictions</span>
+            </div>
+          </div>
+
+          <div class="dashboard-charts-grid">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Severity Distribution (Model Predictions)</h3>
+                  <p class="card-subtitle">RoadGuardAI prediction counts across Severity 1–4</p>
+                </div>
+              </div>
+              <div id="policeSeverityChart" class="chart-box">
+                <p class="muted-text">Waiting for prediction statistics...</p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>State-wise Prediction Analysis</h3>
+                  <p class="card-subtitle">RoadGuardAI prediction counts grouped by US state</p>
+                </div>
+                <span id="policeStateCountBadge" class="record-id-badge hidden">0 states</span>
+              </div>
+              <div id="policeStateAnalysisBox" class="chart-box">
+                <p class="muted-text">Waiting for state-wise statistics...</p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Top 5 Accident Hotspots</h3>
+                  <p class="card-subtitle">0.01&deg; coordinate cells (&ge;5 accidents), prioritized by Severity 3&ndash;4 count</p>
+                </div>
+                <button type="button" id="policeViewFullMapBtn" class="btn btn-outline btn-sm">
+                  View full map &rarr;
+                </button>
+              </div>
+              <div id="policeHotspotsStatus" class="hospital-status-box mb-14 hidden" role="status"></div>
+              <div id="policeHotspotsList" class="police-hotspots-list">
+                <p class="muted-text">Waiting for hotspot data...</p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Reports &amp; Insights</h3>
+                  <p class="card-subtitle">Live summary observations &amp; stakeholder reporting</p>
+                </div>
+              </div>
+              <div id="policeInsightsBox" class="police-insights-box">
+                <p class="muted-text">Waiting for backend data...</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 7. ABOUT ROADGUARDAI ==================== -->
+        <section id="page-about" class="page-view">
+          <div class="two-col-grid">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>About RoadGuardAI</h2>
+                  <p class="card-subtitle">Live model metadata from <code>GET /model-info</code> &amp; <code>GET /health</code></p>
+                </div>
+                <button type="button" id="refreshModelInfoBtn" class="btn btn-outline btn-sm">Refresh</button>
+              </div>
+
+              <p class="about-intro">
+                RoadGuardAI is a road accident severity prediction and safety intelligence platform. It combines a trained 14-feature Random Forest classifier served over FastAPI with MySQL persistence to estimate incident severity levels (1–4) and class probabilities.
+              </p>
+
+              <div class="model-meta-grid">
+                <div class="meta-box">
+                  <span class="meta-label">Project</span>
+                  <strong id="metaProject">--</strong>
+                </div>
+                <div class="meta-box">
+                  <span class="meta-label">Model Name</span>
+                  <strong id="metaModelName">--</strong>
+                </div>
+                <div class="meta-box">
+                  <span class="meta-label">API Health</span>
+                  <strong id="metaHealthStatus">--</strong>
+                </div>
+                <div class="meta-box">
+                  <span class="meta-label">Model Loaded</span>
+                  <strong id="metaModelLoaded">--</strong>
+                </div>
+              </div>
+
+              <div class="metrics-row">
+                <div class="metric-tile">
+                  <span class="metric-title">Accuracy</span>
+                  <strong id="metricAccuracy" class="metric-number">--</strong>
+                  <div class="metric-bar"><span id="metricAccuracyBar"></span></div>
+                </div>
+                <div class="metric-tile">
+                  <span class="metric-title">Balanced Accuracy</span>
+                  <strong id="metricBalancedAccuracy" class="metric-number">--</strong>
+                  <div class="metric-bar"><span id="metricBalancedAccuracyBar"></span></div>
+                </div>
+                <div class="metric-tile">
+                  <span class="metric-title">Macro F1</span>
+                  <strong id="metricMacroF1" class="metric-number">--</strong>
+                  <div class="metric-bar"><span id="metricMacroF1Bar"></span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>14-Feature Model Schema</h2>
+                  <p class="card-subtitle">Exact input feature names &amp; order expected by the classifier</p>
+                </div>
+                <span id="featureCountBadge" class="record-id-badge">14 features</span>
+              </div>
+              <div id="modelFeaturesList" class="features-pill-grid"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- History Detail Modal -->
+  <div id="historyDetailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="modalTitle">Prediction Record</h2>
+          <p id="modalSubtitle" class="card-subtitle">Stored parameters &amp; probabilities</p>
+        </div>
+        <button type="button" id="closeModalBtn" class="btn-icon" aria-label="Close modal">&times;</button>
+      </div>
+      <div id="modalBody" class="modal-body">
+        <p class="muted-text">Loading record...</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="loadIntoFormBtn" class="btn btn-primary btn-sm hidden">Load Inputs into Predictor</button>
+        <button type="button" id="modalDismissBtn" class="btn btn-ghost btn-sm">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
