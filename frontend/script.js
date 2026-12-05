@@ -801,22 +801,31 @@
     const tbody = $("dashRecentTableBody");
     const recent = records.slice(0, 5);
     if (!recent.length) {
-      tbody.innerHTML = `<tr><td colspan="5" class="table-empty">No predictions recorded yet.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="table-empty">No predictions recorded yet.</td></tr>`;
       return;
     }
 
     tbody.innerHTML = recent
-      .map((rec) => {
+      .map((rec, index) => {
         const sev = Number(rec.predicted_severity);
         return `
           <tr>
-            <td class="mono"><strong>#${escapeHtml(rec.id)}</strong></td>
+            <td class="mono"><strong>#${index + 1}</strong></td>
+            <td class="mono">
+              ID ${escapeHtml(rec.id)}
+              ${appState.user?.role === "admin"
+                ? `<span class="history-owner">${escapeHtml(rec.owner_name || "Legacy record")}</span>`
+                : ""}
+            </td>
             <td class="mono">${Number(rec.Start_Lat).toFixed(4)}, ${Number(rec.Start_Lng).toFixed(4)}</td>
             <td><span class="sev-badge sev-${sev}">Severity ${sev}</span></td>
             <td>${escapeHtml(formatTimestamp(rec.created_at))}</td>
             <td class="text-right">
               <button type="button" class="btn btn-outline btn-xs inspect-history-btn" data-id="${escapeHtml(rec.id)}">
                 View Details
+              </button>
+              <button type="button" class="btn btn-danger btn-xs delete-history-btn" data-delete-id="${escapeHtml(rec.id)}">
+                Delete
               </button>
             </td>
           </tr>
@@ -850,7 +859,7 @@
     $("dashTotalPredictions").textContent = String(total);
     $("dashTotalNote").textContent =
       total >= 100
-        ? "Latest 100 returned (GET /history max limit)"
+        ? "Latest 100 records returned to dashboard"
         : "From GET /history";
 
     if (!total) {
@@ -904,7 +913,7 @@
       $("dashHighSeverityCount").textContent = "--";
       $("dashSeverityChart").innerHTML = `<p class="muted-text">${escapeHtml(err.message)}</p>`;
       $("dashActivityChart").innerHTML = `<p class="muted-text">Backend unavailable.</p>`;
-      $("dashRecentTableBody").innerHTML = `<tr><td colspan="5" class="table-empty">Unable to load recent predictions.</td></tr>`;
+      $("dashRecentTableBody").innerHTML = `<tr><td colspan="6" class="table-empty">Unable to load recent predictions.</td></tr>`;
     }
   }
 
@@ -1639,7 +1648,7 @@
         return false;
       }
       if (query) {
-        const hay = `${rec.id} ${rec.Start_Lat} ${rec.Start_Lng} ${rec.predicted_severity}`.toLowerCase();
+        const hay = `${rec.id} ${rec.owner_name || ""} ${rec.Start_Lat} ${rec.Start_Lng} ${rec.predicted_severity}`.toLowerCase();
         if (!hay.includes(query)) return false;
       }
       return true;
@@ -1648,7 +1657,7 @@
     if (!filtered.length) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="5" class="table-empty">
+          <td colspan="6" class="table-empty">
             ${appState.historyRecords.length ? "No records match your current filter." : "No predictions found yet."}
           </td>
         </tr>
@@ -1657,17 +1666,26 @@
     }
 
     tbody.innerHTML = filtered
-      .map((rec) => {
+      .map((rec, index) => {
         const sev = Number(rec.predicted_severity);
         return `
           <tr>
-            <td class="mono"><strong>#${escapeHtml(rec.id)}</strong></td>
+            <td class="mono"><strong>#${index + 1}</strong></td>
+            <td class="mono">
+              ID ${escapeHtml(rec.id)}
+              ${appState.user?.role === "admin"
+                ? `<span class="history-owner">${escapeHtml(rec.owner_name || "Legacy record")}</span>`
+                : ""}
+            </td>
             <td class="mono">${Number(rec.Start_Lat).toFixed(4)}, ${Number(rec.Start_Lng).toFixed(4)}</td>
             <td><span class="sev-badge sev-${sev}">Severity ${sev}</span></td>
             <td>${escapeHtml(formatTimestamp(rec.created_at))}</td>
             <td class="text-right">
               <button type="button" class="btn btn-outline btn-xs inspect-history-btn" data-id="${escapeHtml(rec.id)}">
                 View Details
+              </button>
+              <button type="button" class="btn btn-danger btn-xs delete-history-btn" data-delete-id="${escapeHtml(rec.id)}">
+                Delete
               </button>
             </td>
           </tr>
@@ -1677,25 +1695,49 @@
   }
 
   async function loadHistory() {
-    const limit = Number.parseInt($("historyLimitSelect").value, 10) || 20;
+    const selectedLimit = $("historyLimitSelect").value;
     const errorBox = $("historyErrorBox");
     errorBox.classList.add("hidden");
 
     try {
-      const data = await apiRequest(`/history?limit=${limit}`);
+      const path = selectedLimit === "all"
+        ? "/history"
+        : `/history?limit=${encodeURIComponent(selectedLimit)}`;
+      const data = await apiRequest(path);
       appState.historyRecords = Array.isArray(data?.predictions) ? data.predictions : [];
       updateHistoryBadgeFromResponse(data);
       renderHistoryTable();
     } catch (err) {
       updateHistoryBadgeFromResponse(null);
       $("historyErrorTitle").textContent =
-      $("historyErrorTitle").textContent =
         err.status === 503 ? "Database Unavailable (503)" : "Failed to Load History";
       $("historyErrorMessage").textContent = err.message;
       errorBox.classList.remove("hidden");
       $("historyTableBody").innerHTML = `
-        <tr><td colspan="5" class="table-empty">Could not retrieve prediction history.</td></tr>
+        <tr><td colspan="6" class="table-empty">Could not retrieve prediction history.</td></tr>
       `;
+    }
+  }
+
+  async function deleteHistoryRecord(predictionId, button) {
+    if (!window.confirm(`Delete prediction record ID ${predictionId}? This cannot be undone.`)) {
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Deleting...";
+    try {
+      await apiRequest(`/history/${encodeURIComponent(predictionId)}`, {
+        method: "DELETE"
+      });
+      await Promise.all([loadHistory(), refreshDashboardData()]);
+    } catch (err) {
+      showGlobalAlert("Delete Failed", err.message);
+    } finally {
+      if (button.isConnected) {
+        button.disabled = false;
+        button.textContent = "Delete";
+      }
     }
   }
 
@@ -1711,7 +1753,7 @@
 
   async function inspectHistoryRecord(predictionId) {
     appState.activeModalRecord = null;
-    $("modalTitle").textContent = `Prediction #${predictionId}`;
+    $("modalTitle").textContent = `Prediction Record ID ${predictionId}`;
     $("modalSubtitle").textContent = "Fetching full record from MySQL...";
     $("modalBody").innerHTML = `<p class="muted-text">Loading record details...</p>`;
     $("loadIntoFormBtn").classList.add("hidden");
@@ -1742,6 +1784,9 @@
         .join("");
 
       const detailPairs = [
+        ...(appState.user?.role === "admin"
+          ? [["Owner", rec.owner_name || "Legacy record"]]
+          : []),
         ["Predicted Severity", `Severity ${sev} (${SEVERITY_META[sev]?.label || ""})`],
         ["Coordinates", `${Number(rec.Start_Lat).toFixed(6)}, ${Number(rec.Start_Lng).toFixed(6)}`],
         ["State / Timezone", `${rec.State} • ${rec.Timezone}`],
@@ -1778,7 +1823,7 @@
       $("modalBody").innerHTML = `
         <div class="alert alert-error">
           <div class="alert-body">
-            <strong>Could not load record #${escapeHtml(predictionId)}</strong>
+            <strong>Could not load record ID ${escapeHtml(predictionId)}</strong>
             <p>${escapeHtml(err.message)}</p>
           </div>
         </div>
@@ -2629,6 +2674,11 @@
     $("policeRefreshBtn").addEventListener("click", refreshPoliceDashboard);
     $("policeViewFullMapBtn").addEventListener("click", () => navigateTo("hotspot-map"));
     $("dashRecentTableBody").addEventListener("click", (e) => {
+      const deleteBtn = e.target.closest(".delete-history-btn");
+      if (deleteBtn?.dataset.deleteId) {
+        deleteHistoryRecord(deleteBtn.dataset.deleteId, deleteBtn);
+        return;
+      }
       const btn = e.target.closest(".inspect-history-btn");
       if (btn?.dataset.id) inspectHistoryRecord(btn.dataset.id);
     });
@@ -2791,6 +2841,11 @@
     $("historySeverityFilter").addEventListener("change", renderHistoryTable);
     $("historySearchInput").addEventListener("input", renderHistoryTable);
     $("historyTableBody").addEventListener("click", (e) => {
+      const deleteBtn = e.target.closest(".delete-history-btn");
+      if (deleteBtn?.dataset.deleteId) {
+        deleteHistoryRecord(deleteBtn.dataset.deleteId, deleteBtn);
+        return;
+      }
       const btn = e.target.closest(".inspect-history-btn");
       if (btn?.dataset.id) inspectHistoryRecord(btn.dataset.id);
     });

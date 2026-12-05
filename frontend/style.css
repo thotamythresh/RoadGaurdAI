@@ -549,6 +549,16 @@ code {
   border-color: var(--navy-700);
 }
 
+.btn-danger {
+  background: #fff;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+.btn-danger:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #f87171;
+}
+
 .btn-outline-light {
   background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
@@ -1524,6 +1534,14 @@ code {
   padding: 12px;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
+}
+
+.history-owner {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
 }
 
 .data-table tbody tr:hover {

@@ -22,6 +22,7 @@ _SCHEMA_STATEMENTS = (
         username VARCHAR(32) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
         email VARCHAR(254) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_ci NOT NULL,
         password_hash VARCHAR(255) NOT NULL,
+        role ENUM('user', 'admin') NOT NULL DEFAULT 'user',
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             ON UPDATE CURRENT_TIMESTAMP,
@@ -155,6 +156,14 @@ def _ensure_schema(connection):
         try:
             for statement in _SCHEMA_STATEMENTS:
                 cursor.execute(statement)
+
+            cursor.execute("SHOW COLUMNS FROM users LIKE 'role'")
+            if cursor.fetchone() is None:
+                cursor.execute("""
+                    ALTER TABLE users
+                    ADD COLUMN role ENUM('user', 'admin') NOT NULL DEFAULT 'user'
+                    AFTER password_hash
+                """)
 
             cursor.execute("SHOW COLUMNS FROM prediction_history LIKE 'user_id'")
             if cursor.fetchone() is None:

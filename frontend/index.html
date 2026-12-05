@@ -381,7 +381,8 @@
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Prediction ID</th>
+                    <th>#</th>
+                    <th>Database ID</th>
                     <th>Location</th>
                     <th>Predicted Severity</th>
                     <th>Date &amp; Time</th>
@@ -390,7 +391,7 @@
                 </thead>
                 <tbody id="dashRecentTableBody">
                   <tr>
-                    <td colspan="5" class="table-empty">Loading recent predictions...</td>
+                    <td colspan="6" class="table-empty">Loading recent predictions...</td>
                   </tr>
                 </tbody>
               </table>
@@ -706,8 +707,9 @@
                 <label class="inline-control">
                   <span>Limit:</span>
                   <select id="historyLimitSelect">
+                    <option value="all" selected>All records</option>
                     <option value="10">10</option>
-                    <option value="20" selected>20</option>
+                    <option value="20">20</option>
                     <option value="50">50</option>
                     <option value="100">100</option>
                   </select>
@@ -728,16 +730,17 @@
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Prediction ID</th>
+                    <th>#</th>
+                    <th>Database ID</th>
                     <th>Location</th>
                     <th>Predicted Severity</th>
                     <th>Date and Time</th>
-                    <th class="text-right">View Details</th>
+                    <th class="text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="historyTableBody">
                   <tr>
-                    <td colspan="5" class="table-empty">Loading prediction history...</td>
+                    <td colspan="6" class="table-empty">Loading prediction history...</td>
                   </tr>
                 </tbody>
               </table>

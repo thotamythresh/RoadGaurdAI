@@ -355,7 +355,7 @@ def predict_accident(
 #TO DISPLAY PREDICTION HISTORY IN FRONTEND
 @app.get("/history")
 def get_prediction_history(
-    limit: int = Query(default=20, ge=1, le=100),
+    limit: int | None = Query(default=None, ge=1, le=1000),
     current_user: dict = Depends(get_current_user),
 ):
     connection = None
@@ -372,23 +372,34 @@ def get_prediction_history(
 
         cursor = connection.cursor(dictionary=True)
 
-        cursor.execute("""
+        owner_filter = (
+            "" if current_user["role"] == "admin" else "WHERE history.user_id = %s"
+        )
+        query_params = [] if current_user["role"] == "admin" else [current_user["id"]]
+        history_query = f"""
             SELECT
-                id,
-                Start_Lat,
-                Start_Lng,
-                predicted_severity,
-                class_probabilities,
-                created_at
-            FROM prediction_history
-            WHERE user_id = %s
-            ORDER BY created_at DESC, id DESC
-            LIMIT %s
-        """, (current_user["id"], limit))
+                history.id,
+                history.user_id,
+                users.full_name AS owner_name,
+                history.Start_Lat,
+                history.Start_Lng,
+                history.predicted_severity,
+                history.class_probabilities,
+                history.created_at
+            FROM prediction_history AS history
+            LEFT JOIN users ON users.id = history.user_id
+            {owner_filter}
+            ORDER BY history.created_at DESC, history.id DESC
+        """
+        if limit is not None:
+            history_query += " LIMIT %s"
+            query_params.append(limit)
+        cursor.execute(history_query, tuple(query_params))
 
         records = cursor.fetchall()
 
         for record in records:
+            record.pop("user_id", None)
             if isinstance(record["class_probabilities"], str):
                 record["class_probabilities"] = json.loads(
                     record["class_probabilities"]
@@ -437,11 +448,20 @@ def get_prediction_by_id(
 
         cursor = connection.cursor(dictionary=True)
 
-        cursor.execute("""
-            SELECT *
-            FROM prediction_history
-            WHERE id = %s AND user_id = %s
-        """, (prediction_id, current_user["id"]))
+        if current_user["role"] == "admin":
+            cursor.execute("""
+                SELECT history.*, users.full_name AS owner_name
+                FROM prediction_history AS history
+                LEFT JOIN users ON users.id = history.user_id
+                WHERE history.id = %s
+            """, (prediction_id,))
+        else:
+            cursor.execute("""
+                SELECT history.*, users.full_name AS owner_name
+                FROM prediction_history AS history
+                LEFT JOIN users ON users.id = history.user_id
+                WHERE history.id = %s AND history.user_id = %s
+            """, (prediction_id, current_user["id"]))
 
         record = cursor.fetchone()
 
@@ -477,6 +497,56 @@ def get_prediction_by_id(
 
         if connection and connection.is_connected():
             connection.close()
+
+
+@app.delete("/history/{prediction_id}")
+def delete_prediction(
+    prediction_id: int,
+    current_user: dict = Depends(get_current_user),
+):
+    connection = get_connection()
+    if connection is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection unavailable",
+        )
+
+    cursor = None
+    try:
+        cursor = connection.cursor()
+        if current_user["role"] == "admin":
+            cursor.execute(
+                "DELETE FROM prediction_history WHERE id = %s",
+                (prediction_id,),
+            )
+        else:
+            cursor.execute(
+                "DELETE FROM prediction_history WHERE id = %s AND user_id = %s",
+                (prediction_id, current_user["id"]),
+            )
+
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Prediction not found")
+
+        connection.commit()
+        return {
+            "success": True,
+            "deleted_id": prediction_id,
+            "message": "Prediction deleted successfully",
+        }
+    except HTTPException:
+        connection.rollback()
+        raise
+    except Exception as error:
+        connection.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Prediction deletion error: {str(error)}",
+        )
+    finally:
+        if cursor:
+            cursor.close()
+        connection.close()
 
 # --------------------------------
 # 9. EMERGENCY ASSISTANCE API
@@ -928,23 +998,27 @@ def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
             )
 
         cursor = connection.cursor(dictionary=True)
+        owner_filter = (
+            "" if current_user["role"] == "admin" else "WHERE user_id = %s"
+        )
+        query_params = () if current_user["role"] == "admin" else (current_user["id"],)
 
         # 1. Total recorded predictions
-        cursor.execute("""
+        cursor.execute(f"""
             SELECT COUNT(*) AS total_predictions
             FROM prediction_history
-            WHERE user_id = %s
-        """, (current_user["id"],))
+            {owner_filter}
+        """, query_params)
         total_row = cursor.fetchone()
         total_predictions = int(total_row["total_predictions"]) if total_row else 0
 
         # 2. Prediction counts by severity (1-4, including 0 for missing classes)
-        cursor.execute("""
+        cursor.execute(f"""
             SELECT predicted_severity, COUNT(*) AS prediction_count
             FROM prediction_history
-            WHERE user_id = %s
+            {owner_filter}
             GROUP BY predicted_severity
-        """, (current_user["id"],))
+        """, query_params)
         severity_counts = {"1": 0, "2": 0, "3": 0, "4": 0}
         for row in cursor.fetchall():
             sev_key = str(int(row["predicted_severity"]))
@@ -952,15 +1026,15 @@ def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
                 severity_counts[sev_key] = int(row["prediction_count"])
 
         # 3. Prediction counts grouped by State
-        cursor.execute("""
+        cursor.execute(f"""
             SELECT
                 COALESCE(NULLIF(TRIM(State), ''), 'Unknown') AS state_name,
                 COUNT(*) AS prediction_count
             FROM prediction_history
-            WHERE user_id = %s
+            {owner_filter}
             GROUP BY state_name
             ORDER BY prediction_count DESC, state_name ASC
-        """, (current_user["id"],))
+        """, query_params)
         state_wise = [
             {
                 "state": row["state_name"],
@@ -970,16 +1044,16 @@ def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
         ]
 
         # 4. Prediction counts grouped by State and predicted_severity
-        cursor.execute("""
+        cursor.execute(f"""
             SELECT
                 COALESCE(NULLIF(TRIM(State), ''), 'Unknown') AS state_name,
                 predicted_severity,
                 COUNT(*) AS prediction_count
             FROM prediction_history
-            WHERE user_id = %s
+            {owner_filter}
             GROUP BY state_name, predicted_severity
             ORDER BY state_name ASC, predicted_severity ASC
-        """, (current_user["id"],))
+        """, query_params)
         state_severity_map = {}
         for row in cursor.fetchall():
             state_name = row["state_name"]

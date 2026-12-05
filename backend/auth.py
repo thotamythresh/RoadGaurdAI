@@ -4,7 +4,7 @@ import os
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 
 import mysql.connector
 from argon2 import PasswordHasher
@@ -92,6 +92,7 @@ class PublicUser(BaseModel):
     full_name: str
     username: str
     email: EmailStr
+    role: Literal["user", "admin"]
 
 
 def _public_user(row: dict) -> dict:
@@ -100,6 +101,7 @@ def _public_user(row: dict) -> dict:
         "full_name": row["full_name"],
         "username": row["username"],
         "email": row["email"],
+        "role": row["role"],
     }
 
 
@@ -221,7 +223,7 @@ def get_current_user(request: Request) -> dict:
         cursor = connection.cursor(dictionary=True)
         cursor.execute(
             """
-            SELECT users.id, users.full_name, users.username, users.email
+            SELECT users.id, users.full_name, users.username, users.email, users.role
             FROM auth_sessions
             INNER JOIN users ON users.id = auth_sessions.user_id
             WHERE auth_sessions.token_hash = %s
@@ -272,6 +274,7 @@ def register(data: RegisterRequest):
                 "full_name": data.full_name,
                 "username": data.username,
                 "email": str(data.email),
+                "role": "user",
             },
         }
     except HTTPException:
@@ -310,7 +313,7 @@ def login(data: LoginRequest, request: Request, response: Response):
 
         cursor.execute(
             """
-            SELECT id, full_name, username, email, password_hash
+            SELECT id, full_name, username, email, password_hash, role
             FROM users
             WHERE email = %s OR username = %s
             LIMIT 1
